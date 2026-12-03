@@ -1,0 +1,93 @@
+#include <math.h>
+#include "ball.h"
+#include "config.h"
+
+typedef enum {
+    BALL_MOVING,
+    BALL_PLAYER_SCORED,
+    BALL_ENEMY_SCORED
+} ball_state_t;
+
+
+
+
+bool ball_player_scored(const ball_t *ball)
+{
+    return ball->currentState == BALL_PLAYER_SCORED;
+}
+
+bool ball_enemy_scored(const ball_t *ball)
+{
+    return ball->currentState == BALL_ENEMY_SCORED;
+}
+
+void ball_init(ball_t *ball)
+{
+    ball->currentState = BALL_MOVING;
+    ball->x_pos = LCD_W / 2.0f;
+    ball->y_pos = LCD_H / 2.0f;
+    ball->x_velocity = CONFIG_BALL_SPEED * 0.6f;
+    ball->y_velocity = CONFIG_BALL_SPEED * 0.8f;
+}
+
+void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
+{
+    switch (ball->currentState) {
+        case BALL_PLAYER_SCORED:
+        case BALL_ENEMY_SCORED:
+            return;
+    case BALL_MOVING:
+        break;
+    }
+
+    // Small steps prevent the ball from skipping through a paddle.
+    int steps = (int)ceilf(CONFIG_BALL_SPEED *
+        CONFIG_GAME_TIMER_PERIOD / CONFIG_BALL_RADIUS);
+    float period = CONFIG_GAME_TIMER_PERIOD / steps;
+    for (int i = 0; i < steps; i++) {
+        float old_y = ball->y_pos;
+        ball->x_pos += ball->x_velocity * period;
+        ball->y_pos += ball->y_velocity * period;
+
+        // Bounce off the left and right walls.
+        if (ball->x_pos < CONFIG_BALL_RADIUS) {
+            ball->x_pos = 2 * CONFIG_BALL_RADIUS - ball->x_pos;
+            ball->x_velocity = fabsf(ball->x_velocity);
+        } else if (ball->x_pos > LCD_W - 1 - CONFIG_BALL_RADIUS) {
+            ball->x_pos = 2 * (LCD_W - 1 - CONFIG_BALL_RADIUS) - ball->x_pos;
+            ball->x_velocity = -fabsf(ball->x_velocity);
+        }
+
+        const paddle_t *paddle = ball->y_velocity > 0 ? player : enemy;
+        float face = paddle->type_user ?
+            paddle->y_pos - CONFIG_BALL_RADIUS :
+            paddle->y_pos + CONFIG_PADDLE_HEIGHT + CONFIG_BALL_RADIUS;
+        bool crossed = paddle->type_user ?
+            old_y <= face && ball->y_pos >= face :
+            old_y >= face && ball->y_pos <= face;
+        if (crossed && ball->x_pos + CONFIG_BALL_RADIUS >= paddle->x_pos &&
+            ball->x_pos - CONFIG_BALL_RADIUS <= paddle->x_pos + CONFIG_PADDLE_WIDTH) {
+            ball->y_pos = face;
+            // Hitting near a paddle edge sends the ball more sideways.
+            float offset = (ball->x_pos - (paddle->x_pos +
+                CONFIG_PADDLE_WIDTH / 2.0f)) / (CONFIG_PADDLE_WIDTH / 2.0f);
+            if (offset > 1.0f) offset = 1.0f;
+            if (offset < -1.0f) offset = -1.0f;
+            ball->x_velocity = offset * CONFIG_BALL_SPEED * 0.8f;
+            ball->y_velocity = sqrtf(CONFIG_BALL_SPEED * CONFIG_BALL_SPEED -
+                ball->x_velocity * ball->x_velocity);
+            if (paddle->type_user) ball->y_velocity = -ball->y_velocity;
+        }
+
+        if (ball->y_pos + CONFIG_BALL_RADIUS < 0) {
+            ball->currentState = BALL_PLAYER_SCORED;
+            break;
+        } else if (ball->y_pos - CONFIG_BALL_RADIUS >= LCD_H) {
+            ball->currentState = BALL_ENEMY_SCORED;
+            break;
+        }
+    }
+    if (ball->currentState == BALL_MOVING)
+        lcd_fillCircle((coord_t)ball->x_pos, (coord_t)ball->y_pos,
+            CONFIG_BALL_RADIUS, CONFIG_COLOR_BALL);
+}

@@ -1,0 +1,56 @@
+#include <stdio.h>
+#include <inttypes.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/timers.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "hw.h"
+#include "lcd.h"
+#include "joy.h"
+#include "pin.h"
+#include "game.h"
+#include "config.h"
+
+
+
+// The update period as an integer in ms (from lab6?)
+
+static const char *TAG = "lab07";
+#define PER_MS ((uint32_t)(CONFIG_GAME_TIMER_PERIOD * 1000))
+#define TIME_OUT 500
+
+
+static TimerHandle_t update_timer;
+static TaskHandle_t game_task;
+
+static void update(TimerHandle_t xTimer)
+{
+    (void)xTimer;
+    xTaskNotifyGive(game_task);
+}
+
+void app_main(void)
+{
+
+    uint32_t handled = 0;
+    int64_t tmax = 0;
+    
+    while (pin_get_level(HW_BTN_MENU)) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        int64_t t1 = esp_timer_get_time();
+        handled++;
+        lcd_fillScreen(CONFIG_COLOR_BACKGROUND);
+        game_tick();
+        lcd_writeFrame();
+        int64_t elapsed = esp_timer_get_time() - t1;
+        if (elapsed > tmax) tmax = elapsed;
+    }
+
+
+    xTimerStop(update_timer, pdMS_TO_TICKS(TIME_OUT));
+    xTimerDelete(update_timer, pdMS_TO_TICKS(TIME_OUT));
+    joy_deinit();
+    printf("Handled %" PRIu32 " updates\n", handled);
+    printf("WCET us:%" PRId64 "\n", tmax);
+}

@@ -1,5 +1,3 @@
-idf_component_register(SRCS main.c
+idf_component_register(SRCS main.c game.c ball.c paddle.c
                        INCLUDE_DIRS .
-                       PRIV_REQUIRES config)
-# PRIV_REQUIRES ...
-# target_compile_options(${COMPONENT_LIB} PRIVATE "-Wno-format")
+                       PRIV_REQUIRES esp_timer config lcd joy pin)
