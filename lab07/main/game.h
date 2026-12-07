@@ -4,7 +4,6 @@
 
 
 
-
 void game_init(void);
 void game_tick(void);
 
