@@ -22,13 +22,17 @@ bool ball_enemy_scored(const ball_t *ball)
     return ball->currentState == BALL_ENEMY_SCORED;
 }
 
+
 void ball_init(ball_t *ball)
 {
     ball->currentState = BALL_MOVING;
-    ball->x_pos = LCD_W/2.0f;
+    
+    ball->x_pos =LCD_W/2.0f;
     ball->y_pos = LCD_H/2.0f;
+
     ball->x_velocity = CONFIG_BALL_SPEED *0.6f;
     ball->y_velocity =CONFIG_BALL_SPEED * 0.8f;
+
 }
 
 void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
@@ -39,12 +43,13 @@ void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
         case BALL_MOVING:
             if (ball->y_pos + CONFIG_BALL_RADIUS < 0) {
                 ball->currentState = BALL_PLAYER_SCORED;
-            } else if (ball->y_pos - CONFIG_BALL_RADIUS >= LCD_H) 
+            } else if (ball->y_pos -CONFIG_BALL_RADIUS >= LCD_H) 
             {
                 ball->currentState = BALL_ENEMY_SCORED;
             }
             break;
-
+        
+            //game.c will reset these
         case BALL_PLAYER_SCORED:
             break;
         case BALL_ENEMY_SCORED:
@@ -54,19 +59,20 @@ void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
 
     // Switch for actions
     switch (ball->currentState) {
+        //doesnt need to do anything for scoring because the score is already implemented in game.c
         case BALL_PLAYER_SCORED:
         case BALL_ENEMY_SCORED:
             break;
 
         case BALL_MOVING: {
 
-            uint32_t steps = (uint32_t)(CONFIG_BALL_SPEED * CONFIG_GAME_TIMER_PERIOD / CONFIG_BALL_RADIUS) + 1;
+            uint32_t steps =(uint32_t)(CONFIG_BALL_SPEED * CONFIG_GAME_TIMER_PERIOD / CONFIG_BALL_RADIUS) + 1;
             float period = CONFIG_GAME_TIMER_PERIOD / steps;
             
             for (uint32_t i = 0; i < steps; i++) {
                 float old_y = ball->y_pos;
                 ball->x_pos += ball->x_velocity * period;
-                ball->y_pos += ball->y_velocity * period;
+                ball->y_pos +=ball->y_velocity * period;
 
                 // bounce off the walls
                 if (ball->x_pos < CONFIG_BALL_RADIUS) {
@@ -99,7 +105,7 @@ void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
                 }
 
                 if (crossed && ball->x_pos + CONFIG_BALL_RADIUS >= paddle->x_pos &&
-                    ball->x_pos - CONFIG_BALL_RADIUS <= paddle->x_pos + CONFIG_PADDLE_WIDTH) {
+                    ball->x_pos -CONFIG_BALL_RADIUS <= paddle->x_pos + CONFIG_PADDLE_WIDTH) {
                     ball->y_pos = face;
                     ball->y_velocity = -ball->y_velocity;
                 }
