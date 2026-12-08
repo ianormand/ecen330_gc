@@ -66,10 +66,11 @@ void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
 
         case BALL_MOVING: {
 
-            uint32_t steps =(uint32_t)(CONFIG_BALL_SPEED * CONFIG_GAME_TIMER_PERIOD / CONFIG_BALL_RADIUS) + 1;
+            uint32_t steps = (uint32_t)(CONFIG_BALL_MAX_SPEED * CONFIG_GAME_TIMER_PERIOD / CONFIG_BALL_RADIUS) + 1;
             float period = CONFIG_GAME_TIMER_PERIOD / steps;
             
             for (uint32_t i = 0; i < steps; i++) {
+                float old_x = ball->x_pos;
                 float old_y = ball->y_pos;
                 ball->x_pos += ball->x_velocity * period;
                 ball->y_pos +=ball->y_velocity * period;
@@ -104,10 +105,24 @@ void ball_tick(ball_t *ball, const paddle_t *player, const paddle_t *enemy)
                     crossed = old_y >= face && ball->y_pos <= face;
                 }
 
-                if (crossed && ball->x_pos + CONFIG_BALL_RADIUS >= paddle->x_pos &&
-                    ball->x_pos -CONFIG_BALL_RADIUS <= paddle->x_pos + CONFIG_PADDLE_WIDTH) {
-                    ball->y_pos = face;
-                    ball->y_velocity = -ball->y_velocity;
+                if (crossed) {
+                    float fraction = (face - old_y) / (ball->y_pos - old_y);
+                    float hit_x = old_x + fraction * (ball->x_pos - old_x);
+                    if (hit_x + CONFIG_BALL_RADIUS >= paddle->x_pos &&
+                        hit_x - CONFIG_BALL_RADIUS <= paddle->x_pos + CONFIG_PADDLE_WIDTH) {
+                        // Normalize the hit from -1 at the left edge to +1 at the right edge.
+                        float half_width = CONFIG_PADDLE_WIDTH / 2.0f;
+                        float offset = (hit_x - (paddle->x_pos + half_width)) / half_width;
+                        offset = fmaxf(-1.0f, fminf(1.0f, offset));
+                        float speed = CONFIG_BALL_SPEED + fabsf(offset) *
+                                      (CONFIG_BALL_MAX_SPEED - CONFIG_BALL_SPEED);
+                        float horizontal = 0.8f * offset;
+                        ball->x_pos = hit_x;
+                        ball->y_pos = face;
+                        ball->x_velocity = speed * horizontal;
+                        ball->y_velocity = copysignf(speed * sqrtf(1.0f - horizontal * horizontal),
+                                                     -ball->y_velocity);
+                    }
                 }
 
                 if (ball->y_pos + CONFIG_BALL_RADIUS < 0) {
